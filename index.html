@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BAC">
+<title>BAC &amp; dose timer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314532d'/%3E%3Cpath d='M20 12h24l-3 20a9 9 0 0 1-18 0z' fill='%23fff'/%3E%3Crect x='30' y='40' width='4' height='10' fill='%23fff'/%3E%3Crect x='22' y='50' width='20' height='4' rx='2' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" id="appleIcon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --fg:#14161a; --muted:#5d6470; --line:#dde1e7;
+  --accent:#2f6fde; --accent2:#2f6fde66; --ok:#13773f; --ok-bg:#e2f4e9; --bad:#c22b2b; --bad-bg:#fde6e6;
+  --warn:#a86a10; --dose:#c47a00; --input:#ffffff; --chip:#eef1f5;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1115; --card:#181b21; --fg:#e8ebf0; --muted:#9aa3b0; --line:#2a2f38;
+    --accent:#6ea0ff; --accent2:#6ea0ff66; --ok:#4ade80; --ok-bg:#11301d; --bad:#f87171; --bad-bg:#3a1616;
+    --warn:#f0b35a; --dose:#f0b35a; --input:#101317; --chip:#232831;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:0 0 calc(env(safe-area-inset-bottom) + 8px)}
+header{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);
+  padding:calc(env(safe-area-inset-top) + 6px) 12px 6px}
+header h1{font-size:15px;margin:0 0 6px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+nav{display:flex;gap:6px;max-width:560px;margin:0 auto}
+nav button{flex:1}
+nav button[aria-selected="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+main{max-width:560px;margin:0 auto;padding:12px}
+section[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 12px}
+h2{font-size:15px;margin:0 0 10px;color:var(--muted);font-weight:600}
+button,.btn{min-height:44px;min-width:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);
+  background:var(--chip);color:var(--fg);font:inherit;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--bad)}
+button.link{background:none;border:none;color:var(--accent);padding:8px 4px}
+input,select{min-height:44px;font:inherit;color:var(--fg);background:var(--input);border:1px solid var(--line);
+  border-radius:10px;padding:8px 10px;width:100%}
+label{display:block;font-size:14px;color:var(--muted);margin:0 0 4px}
+.row{display:flex;gap:8px;align-items:flex-end}
+.row > *{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{margin:0 0 10px}
+.err{color:var(--bad);font-size:13px;margin-top:3px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+
+/* result */
+.big{font-size:30px;font-weight:800;line-height:1.15;margin:4px 0 8px}
+.big b{font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 10px}
+.stat{background:var(--chip);border-radius:10px;padding:8px}
+.stat .k{font-size:12px;color:var(--muted)}
+.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .s{font-size:12px;color:var(--muted)}
+.status{border-radius:10px;padding:12px;font-weight:700}
+.status.ok{background:var(--ok-bg);color:var(--ok)}
+.status.bad{background:var(--bad-bg);color:var(--bad)}
+.status.neutral{background:var(--chip);color:var(--fg)}
+.method{font-size:12px;color:var(--muted);margin-top:8px}
+
+/* chart */
+svg.chart{width:100%;height:auto;display:block}
+.chart text{font-size:10px;fill:var(--muted);font-family:inherit}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .main{fill:none;stroke:var(--accent);stroke-width:2.2;stroke-linejoin:round}
+.chart .opt{fill:none;stroke:var(--accent2);stroke-width:1.6;stroke-dasharray:4 3}
+.chart .limit{stroke:var(--bad);stroke-width:1;stroke-dasharray:5 4;opacity:.8}
+.chart .limit-t{fill:var(--bad)}
+.chart .now{stroke:var(--fg);stroke-width:1.2;opacity:.65}
+.chart .now-t{fill:var(--fg)}
+.chart .dose{stroke:var(--dose);stroke-width:1.5;stroke-dasharray:3 3}
+.chart .dose-t{fill:var(--dose);font-weight:700}
+.chart .okm{stroke:var(--ok);stroke-width:1.5}
+.chart .okm-t{fill:var(--ok);font-weight:700}
+.chart .okm.late{stroke:var(--bad)}
+.chart .okm-t.late{fill:var(--bad)}
+.chart .drink{fill:var(--accent)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:4px}
+.legend i.o{border-top:2px dashed var(--accent2)}
+
+/* drinks */
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.presets button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:56px}
+.presets button span{font-weight:400;font-size:13px;color:var(--muted)}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:0 0 10px;color:var(--fg);font-size:16px}
+.toggle input{appearance:none;-webkit-appearance:none;width:52px;min-width:52px;height:32px;min-height:32px;border-radius:16px;
+  background:var(--line);position:relative;border:none;padding:0;cursor:pointer;transition:background .15s}
+.toggle input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px #0004}
+.toggle input:checked{background:var(--ok)}
+.toggle input:checked::after{left:23px}
+ul.drinks{list-style:none;margin:0;padding:0}
+ul.drinks li{border-top:1px solid var(--line)}
+ul.drinks li:first-child{border-top:none}
+.drink-btn{width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:none;border-radius:0;
+  padding:10px 2px;text-align:left;font-weight:400}
+.drink-btn b{font-variant-numeric:tabular-nums;margin-right:8px}
+.editor{padding:4px 0 12px}
+.editor .actions{display:flex;gap:8px;margin-top:8px}
+.editor .actions button{flex:1}
+#customForm{margin-top:10px}
+
+/* history */
+.hist{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.hist:first-child{border-top:none}
+.hist .body{flex:1;font-size:14px}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.bad{background:var(--bad-bg);color:var(--bad)}
+textarea{width:100%;min-height:180px;font:13px/1.4 ui-monospace,Consolas,monospace;color:var(--fg);background:var(--input);
+  border:1px solid var(--line);border-radius:10px;padding:8px}
+pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,Consolas,monospace;margin:8px 0 0}
+
+.banner{background:var(--bad-bg);color:var(--bad);border-radius:10px;padding:10px 12px;margin:0 0 12px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 44px);z-index:20;
+  background:var(--fg);color:var(--bg);border-radius:12px;padding:6px 6px 6px 14px;display:flex;gap:10px;align-items:center;
+  max-width:92vw;box-shadow:0 4px 18px #0005}
+#toast[hidden]{display:none}
+#toast button{min-height:40px;background:transparent;color:var(--bg);border-color:transparent;text-decoration:underline}
+footer{text-align:center;font-size:13px;color:var(--muted);padding:6px 12px 10px}
+</style>
+</head>
+<body>
+<header>
+  <nav role="tablist">
+    <button data-act="tab" data-tab="now" role="tab" aria-selected="true">Now</button>
+    <button data-act="tab" data-tab="history" role="tab" aria-selected="false">History</button>
+    <button data-act="tab" data-tab="profile" role="tab" aria-selected="false">Profile</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ===== NOW ===== -->
+  <section id="tab-now">
+    <div id="setupBanner" class="banner" hidden>
+      <span>Enter your height in Profile to finish setup.</span>
+      <button data-act="tab" data-tab="profile">Profile</button>
+    </div>
+    <div id="result" class="card"></div>
+    <div id="chartCard" class="card" hidden>
+      <div id="chart"></div>
+      <div class="legend">
+        <span><i></i><span id="legMain">β 0.10 (yours)</span></span>
+        <span id="legOptWrap"><i class="o"></i>β 0.15 (optimistic)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Add a drink</h2>
+      <label class="toggle"><span>Ate in the last 2 h</span><input type="checkbox" id="fed"></label>
+      <div class="row field">
+        <div>
+          <label for="newTime">Time (blank = now)</label>
+          <input type="time" id="newTime">
+        </div>
+        <button data-act="time-now" style="flex:0 0 auto">Now</button>
+      </div>
+      <div class="presets" id="presets"></div>
+      <div id="customForm" hidden>
+        <div class="row">
+          <div><label for="cMl">ml</label><input id="cMl" type="number" inputmode="decimal" min="1" step="1" placeholder="200"></div>
+          <div><label for="cAbv">ABV %</label><input id="cAbv" type="number" inputmode="decimal" min="0.1" max="100" step="0.1" placeholder="12"></div>
+          <button class="primary" data-act="custom-add" style="flex:0 0 auto">Add</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="drinksTitle">This session</h2>
+      <ul class="drinks" id="drinks"></ul>
+      <div style="margin-top:10px"><button data-act="new-session" style="width:100%">New session</button></div>
+    </div>
+  </section>
+
+  <!-- ===== HISTORY ===== -->
+  <section id="tab-history" hidden>
+    <div class="card">
+      <button class="primary" data-act="copy7" style="width:100%">Copy last 7 days</button>
+      <div id="copyOut" hidden style="margin-top:10px">
+        <p class="small muted" id="copyMsg" style="margin:0 0 6px"></p>
+        <textarea id="copyText" readonly></textarea>
+      </div>
+    </div>
+    <div class="card"><h2>Sessions</h2><div id="historyList"></div></div>
+  </section>
+
+  <!-- ===== PROFILE ===== -->
+  <section id="tab-profile" hidden>
+    <form class="card" id="profileForm" autocomplete="off" onsubmit="return false">
+      <div class="field">
+        <label>Sex</label>
+        <div class="row">
+          <label class="btn" style="display:flex;align-items:center;gap:8px;margin:0"><input type="radio" name="sex" value="M" style="width:auto;min-height:0"> Male</label>
+          <label class="btn" style="display:flex;align-items:center;gap:8px;margin:0"><input type="radio" name="sex" value="F" style="width:auto;min-height:0"> Female</label>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="pAge">Age (years)</label><input id="pAge" name="age" type="number" inputmode="numeric" min="15" max="100"><div class="err" id="eAge"></div></div>
+        <div class="field"><label for="pWeight">Weight (kg)</label><input id="pWeight" name="weight" type="number" inputmode="decimal" step="0.01" min="30" max="250"><div class="err" id="eWeight"></div></div>
+        <div class="field"><label for="pHeight">Height (cm) *</label><input id="pHeight" name="height" type="number" inputmode="decimal" min="120" max="230"><div class="err" id="eHeight"></div></div>
+        <div class="field"><label for="pBf">Body fat % (optional)</label><input id="pBf" name="bf" type="number" inputmode="decimal" step="0.1" min="3" max="60"><div class="err" id="eBf"></div></div>
+      </div>
+      <div class="field">
+        <label for="pBeta">Clearance rate β (g/L/h)</label>
+        <select id="pBeta" name="beta">
+          <option value="0.10">0.10 – conservative (default)</option>
+          <option value="0.15">0.15 – average</option>
+          <option value="0.20">0.20 – fast</option>
+        </select>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="pBuffer">Buffer (min)</label><input id="pBuffer" name="buffer" type="number" inputmode="numeric" min="0" max="600" step="5"></div>
+        <div class="field"><label for="pDose">Planned dose time</label><input id="pDose" name="doseTime" type="time"></div>
+      </div>
+      <div class="status neutral" id="tbwOut" style="font-weight:400"></div>
+    </form>
+    <div class="card">
+      <h2>Self-test</h2>
+      <p class="small muted" style="margin:0 0 8px">Runs the acceptance test (also available in the console as <code>bacSelfTest()</code>). Does not touch your data.</p>
+      <button data-act="selftest">Run self-test</button>
+      <pre id="selftestOut"></pre>
+    </div>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<footer>Estimate only (±30%). Not a breathalyser.</footer>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- storage (never throws) ---------- */
+var store = {
+  get: function(k, d){ try{ var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set: function(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+var K = { profile:'bac.profile.v1', session:'bac.session.v1', history:'bac.history.v1' };
+
+/* ---------- constants ---------- */
+var DEFAULT_PROFILE = { sex:'M', age:31, weight:83.85, height:null, bf:18.1, beta:0.10, buffer:60, doseTime:'21:30' };
+var PRESETS = [
+  { key:'wine', name:'Wine glass', ml:150, abv:13 },
+  { key:'beer', name:'Beer',       ml:340, abv:5 },
+  { key:'can',  name:'Beer can',   ml:440, abv:5 },
+  { key:'tot',  name:'Spirit tot', ml:25,  abv:43 }
+];
+var ETHANOL_DENSITY = 0.789;   // g/ml
+var BLOOD_WATER = 0.806;       // fraction of blood that is water
+var ZERO_GL = 0.01;            // 0.001 % expressed in g/L
+var POOL_EMPTY_G = 0.05;       // gut pool counts as empty below this
+var MIN = 60000, HOUR = 3600000;
+var OPTIMISTIC_BETA = 0.15;
+
+/* ---------- helpers ---------- */
+function num(v){ if (v === null || v === undefined || v === '') return null; var n = parseFloat(v); return isFinite(n) ? n : null; }
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function pad(n){ return String(n).padStart(2, '0'); }
+function hm(t){ var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+function dayStart(t){ var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+function dayDiff(a, b){ return Math.round((dayStart(a) - dayStart(b)) / 86400000); }
+function hmRel(t, ref){
+  var dd = dayDiff(t, ref);
+  return hm(t) + (dd === 0 ? '' : dd === 1 ? ' (next day)' : dd === -1 ? ' (prev day)' : ' (' + (dd > 0 ? '+' : '') + dd + 'd)');
+}
+var WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+var MO = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function dateLabel(t){ var d = new Date(t); return WD[d.getDay()] + ' ' + pad(d.getDate()) + ' ' + MO[d.getMonth()]; }
+function dateKey(t){ var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function pct(gl, dp){ return (gl / 10).toFixed(dp == null ? 3 : dp) + '%'; }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function $(s){ return document.querySelector(s); }
+
+/* "HH:MM" -> timestamp today; if more than 6 h in the future, it means yesterday */
+function timeToTs(hhmm, now){
+  now = now == null ? Date.now() : now;
+  var p = String(hhmm).split(':'), d = new Date(now);
+  d.setHours(+p[0], +p[1], 0, 0);
+  if (d.getTime() - now > 6 * HOUR) d.setDate(d.getDate() - 1);
+  return d.getTime();
+}
+
+/* ---------- model ---------- */
+function bodyWater(p){
+  var w = num(p.weight), bf = num(p.bf), age = num(p.age), h = num(p.height);
+  if (!w || w <= 0) return null;
+  if (bf != null && bf > 0 && bf < 70) return { L: 0.73 * w * (1 - bf / 100), method: 'body-fat % (0.73 × lean mass)' };
+  if (!h) return null;
+  if (p.sex === 'F') return { L: -2.097 + 0.1069 * h + 0.2466 * w, method: 'Watson formula (female)' };
+  if (age == null) return null;
+  return { L: 2.447 - 0.09516 * age + 0.1074 * h + 0.3362 * w, method: 'Watson formula (male)' };
+}
+function grams(d){ return d.ml * d.abv / 100 * ETHANOL_DENSITY; }
+
+/* 1-minute simulation. Returns null if nothing to simulate.
+   opt: { tbw (L), beta (g/L/h), fed (bool), until (ms; keep simulating at least to here) } */
+function simulate(drinks, opt){
+  var ds = drinks.slice().sort(function(a, b){ return a.t - b.t; });
+  if (!ds.length || !opt.tbw) return null;
+  var t0 = Math.floor(ds[0].t / MIN) * MIN;
+  var dt = 1 / 60, ka = opt.fed ? 1.5 : 4, frac = 1 - Math.exp(-ka * dt);
+  var pool = 0, bac = 0, i = 0, peak = 0, peakT = t0, zeroT = null;
+  var pts = [[t0, 0]];
+  var hardEnd = t0 + 72 * HOUR;
+  for (var t = t0; t < hardEnd; t += MIN){
+    while (i < ds.length && ds[i].t < t + MIN){ pool += grams(ds[i]); i++; }
+    var a = pool * frac;
+    pool -= a;
+    bac += a * BLOOD_WATER / opt.tbw;
+    bac = Math.max(0, bac - opt.beta * dt);
+    var tn = t + MIN;
+    pts.push([tn, bac]);
+    if (bac > peak){ peak = bac; peakT = tn; }
+    var active = bac >= ZERO_GL || pool > POOL_EMPTY_G || i < ds.length;
+    if (active) zeroT = null; else if (zeroT === null) zeroT = tn;
+    if (!active && tn >= (opt.until || 0)) break;
+  }
+  var total = 0; ds.forEach(function(d){ total += grams(d); });
+  return { t0: t0, pts: pts, peak: peak, peakT: peakT, zeroT: zeroT, totalG: total };
+}
+function bacAt(sim, t){
+  if (!sim || t <= sim.t0) return 0;
+  var k = (t - sim.t0) / MIN, i = Math.floor(k);
+  if (i >= sim.pts.length - 1) return 0;
+  var a = sim.pts[i][1], b = sim.pts[i + 1][1];
+  return a + (b - a) * (k - i);
+}
+/* Dose time belonging to this evening: first HH:MM at/after (reference − 6 h) */
+function doseDate(doseTime, ref){
+  var p = String(doseTime || '21:30').split(':');
+  var base = ref - 6 * HOUR, d = new Date(base);
+  d.setHours(+p[0], +p[1], 0, 0);
+  if (d.getTime() < base) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function compute(prof, sess, now){
+  var tb = bodyWater(prof);
+  var beta = num(prof.beta) || 0.10;
+  var buffer = num(prof.buffer); if (buffer == null) buffer = 60;
+  var ref = sess.drinks.length ? Math.min.apply(null, sess.drinks.map(function(d){ return d.t; })) : now;
+  var doseT = doseDate(prof.doseTime, ref);
+  var r = { tb: tb, beta: beta, buffer: buffer, doseT: doseT, sim: null };
+  if (!tb) return r;
+  var until = Math.max(now, doseT) + HOUR;
+  r.sim = simulate(sess.drinks, { tbw: tb.L, beta: beta, fed: sess.fed, until: until });
+  if (!r.sim) return r;
+  r.opt = beta < OPTIMISTIC_BETA ? simulate(sess.drinks, { tbw: tb.L, beta: OPTIMISTIC_BETA, fed: sess.fed, until: until }) : null;
+  r.okT = r.sim.zeroT != null ? r.sim.zeroT + buffer * MIN : null;
+  r.nowBac = bacAt(r.sim, now);
+  r.cleared = r.okT != null && r.okT <= doseT;
+  r.marginMin = r.okT != null ? Math.round((doseT - r.okT) / MIN) : null;
+  return r;
+}
+
+/* ---------- state ---------- */
+function newSession(){ return { id: uid(), started: Date.now(), fed: false, drinks: [] }; }
+function cleanDrinks(arr){
+  return (Array.isArray(arr) ? arr : []).filter(function(d){
+    return d && isFinite(d.t) && num(d.ml) > 0 && num(d.abv) > 0;
+  }).map(function(d){ return { id: d.id || uid(), t: +d.t, name: String(d.name || 'Drink'), ml: +d.ml, abv: +d.abv }; });
+}
+var profile = Object.assign({}, DEFAULT_PROFILE, store.get(K.profile, {}) || {});
+var session = store.get(K.session, null);
+if (!session || typeof session !== 'object'){ session = newSession(); }
+session.drinks = cleanDrinks(session.drinks);
+if (!session.id) session.id = uid();
+session.fed = !!session.fed;
+
+var editingId = null, lastAddedId = null, currentTab = 'now';
+
+function sessionSummary(){
+  var r = compute(profile, session, Date.now());
+  if (!r.sim) return null;
+  var ds = session.drinks.slice().sort(function(a, b){ return a.t - b.t; });
+  return {
+    id: session.id, date: dateKey(r.sim.t0), fed: session.fed, beta: r.beta, buffer: r.buffer,
+    drinks: ds.map(function(d){ return { t: d.t, name: d.name, ml: d.ml, abv: d.abv }; }),
+    totalG: r.sim.totalG, peakPct: r.sim.peak / 10, peakT: r.sim.peakT,
+    zeroT: r.sim.zeroT, okT: r.okT, doseT: r.doseT, cleared: r.cleared
+  };
+}
+function loadHistory(){ var h = store.get(K.history, []); return Array.isArray(h) ? h.filter(function(x){ return x && x.drinks && x.drinks.length; }) : []; }
+function syncHistory(){
+  var h = loadHistory().filter(function(x){ return x.id !== session.id; });
+  var s = sessionSummary();
+  if (s) h.push(s);
+  h.sort(function(a, b){ return a.drinks[0].t - b.drinks[0].t; });
+  store.set(K.history, h);
+}
+function saveSession(){ store.set(K.session, session); syncHistory(); }
+function saveProfile(){ store.set(K.profile, profile); syncHistory(); }
+
+/* ---------- chart ---------- */
+function chartSVG(r, now){
+  var sim = r.sim, W = 360, H = 210, L = 36, R = 10, T = 16, B = 22, pw = W - L - R, ph = H - T - B;
+  var x0 = sim.t0 - 15 * MIN;
+  var x1 = Math.max(r.okT || sim.t0, r.doseT, now, sim.peakT) + 30 * MIN;
+  if (x1 - x0 < 3 * HOUR) x1 = x0 + 3 * HOUR;
+  if (x1 - x0 > 30 * HOUR) x1 = x0 + 30 * HOUR;
+  var peakPct = Math.max(sim.peak, r.opt ? r.opt.peak : 0) / 10;
+  var ymax = Math.max(0.06, Math.ceil(peakPct * 1.15 / 0.02) * 0.02);
+  function X(t){ return L + (t - x0) / (x1 - x0) * pw; }
+  function Y(p){ return T + ph - (p / ymax) * ph; }
+  function path(s){
+    var d = 'M' + X(x0).toFixed(1) + ' ' + Y(0).toFixed(1), pts = s.pts, last = null;
+    for (var k = 0; k < pts.length; k += 2){
+      if (pts[k][0] > x1) break;
+      last = pts[k];
+      d += 'L' + X(pts[k][0]).toFixed(1) + ' ' + Y(pts[k][1] / 10).toFixed(1);
+    }
+    var end = pts[pts.length - 1];
+    if (end[0] <= x1 && end !== last) d += 'L' + X(end[0]).toFixed(1) + ' ' + Y(end[1] / 10).toFixed(1);
+    if (end[0] < x1) d += 'L' + X(x1).toFixed(1) + ' ' + Y(0).toFixed(1);
+    return d;
+  }
+  var o = [];
+  o.push('<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Estimated BAC over time">');
+  for (var y = 0; y <= ymax + 1e-9; y += 0.02){
+    o.push('<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(y).toFixed(1) + '" y2="' + Y(y).toFixed(1) + '"/>');
+    o.push('<text x="' + (L - 4) + '" y="' + (Y(y) + 3).toFixed(1) + '" text-anchor="end">' + y.toFixed(2) + '</text>');
+  }
+  var span = x1 - x0, step = span <= 8 * HOUR ? HOUR : span <= 16 * HOUR ? 2 * HOUR : 3 * HOUR;
+  var first = new Date(x0); first.setMinutes(0, 0, 0);
+  for (var t = first.getTime() + HOUR; t < x1; t += HOUR){
+    var hh = new Date(t).getHours();
+    if (step > HOUR && hh % (step / HOUR) !== 0) continue;
+    o.push('<line class="grid" x1="' + X(t).toFixed(1) + '" x2="' + X(t).toFixed(1) + '" y1="' + (T + ph) + '" y2="' + (T + ph + 4) + '"/>');
+    o.push('<text x="' + X(t).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + pad(hh) + ':00</text>');
+  }
+  // 0.05 % reference line
+  o.push('<line class="limit" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0.05).toFixed(1) + '" y2="' + Y(0.05).toFixed(1) + '"/>');
+  o.push('<text class="limit-t" x="' + (L + 4) + '" y="' + (Y(0.05) + 11).toFixed(1) + '" text-anchor="start">0.05% driving limit</text>');
+  // curves
+  if (r.opt) o.push('<path class="opt" d="' + path(r.opt) + '"/>');
+  o.push('<path class="main" d="' + path(sim) + '"/>');
+  // drink ticks
+  session.drinks.forEach(function(d){
+    if (d.t < x0 || d.t > x1) return;
+    var x = X(d.t), yb = T + ph;
+    o.push('<path class="drink" d="M' + x.toFixed(1) + ' ' + (yb - 7) + 'l-4 7h8z"/>');
+  });
+  // vertical markers
+  function vline(t, cls, label, row){
+    if (t == null || t < x0 || t > x1) return;
+    var x = X(t), anchor = x > W - R - 40 ? 'end' : x < L + 30 ? 'start' : 'middle';
+    o.push('<line class="' + cls + '" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '"/>');
+    o.push('<text class="' + cls.split(' ')[0] + '-t' + (cls.indexOf('late') > -1 ? ' late' : '') + '" x="' + (anchor === 'end' ? x - 3 : anchor === 'start' ? x + 3 : x).toFixed(1) +
+      '" y="' + (T - 4 + row * 11) + '" text-anchor="' + anchor + '">' + label + '</text>');
+  }
+  vline(r.doseT, 'dose', 'dose ' + hm(r.doseT), 0);
+  vline(r.okT, 'okm' + (r.cleared ? '' : ' late'), 'OK ' + (r.okT ? hm(r.okT) : ''), 1);
+  vline(now, 'now', 'now', 2);
+  o.push('</svg>');
+  return o.join('');
+}
+
+/* ---------- rendering ---------- */
+function renderMain(){
+  var now = Date.now(), r = compute(profile, session, now), el = $('#result');
+  $('#setupBanner').hidden = !!num(profile.height);
+  $('#chartCard').hidden = true;
+  var method = r.tb ? '<div class="method">Body water ' + r.tb.L.toFixed(1) + ' L via ' + r.tb.method + ' · β ' + r.beta.toFixed(2) +
+    ' g/L/h · buffer ' + r.buffer + ' min · ' + (session.fed ? 'fed' : 'fasted') + '</div>' : '';
+  if (!r.tb){
+    el.innerHTML = '<div class="status bad">Profile incomplete: enter weight plus height (or body-fat %) in Profile.</div>';
+    return;
+  }
+  if (!r.sim){
+    el.innerHTML = '<div class="big">No drinks logged</div>' +
+      '<div class="status neutral">Nothing to wait for: dose at ' + hm(r.doseT) + ' as planned.</div>' + method;
+    return;
+  }
+  var sim = r.sim, ref = sim.t0;
+  var okNow = r.okT != null && now >= r.okT;
+  var okLine = r.okT == null ? 'Dopaquel OK after <b>—</b>' :
+    'Dopaquel OK after <b>' + hmRel(r.okT, ref) + '</b>' + (okNow ? ' <span class="small" style="color:var(--ok)">✓ now</span>' : '');
+  var status = r.okT == null ? '<div class="status bad">Could not find a zero time — check drink entries.</div>' :
+    r.cleared ? '<div class="status ok">Clear by dose time ' + hm(r.doseT) + ' (+' + r.marginMin + ' min margin)</div>' :
+    '<div class="status bad">Not clear by ' + hm(r.doseT) + ': shift dose to ' + hmRel(r.okT, ref) + ' or stop now</div>';
+  el.innerHTML =
+    '<div class="stats">' +
+      '<div class="stat"><div class="k">Now</div><div class="v">' + pct(r.nowBac) + '</div><div class="s">est. BAC</div></div>' +
+      '<div class="stat"><div class="k">Peak</div><div class="v">' + pct(sim.peak) + '</div><div class="s">at ' + hmRel(sim.peakT, ref) + '</div></div>' +
+      '<div class="stat"><div class="k">Zero</div><div class="v">' + (sim.zeroT ? hm(sim.zeroT) : '—') + '</div><div class="s">' + (sim.zeroT && dayDiff(sim.zeroT, ref) ? 'next day' : 'BAC ≈ 0') + '</div></div>' +
+    '</div>' +
+    '<div class="big">' + okLine + '</div>' + status + method;
+  $('#chartCard').hidden = false;
+  $('#chart').innerHTML = chartSVG(r, now);
+  $('#legMain').textContent = 'β ' + r.beta.toFixed(2) + ' (yours)';
+  $('#legOptWrap').hidden = !r.opt;
+}
+
+function renderPresets(){
+  $('#presets').innerHTML = PRESETS.map(function(p){
+    return '<button data-act="preset" data-key="' + p.key + '">' + esc(p.name) + '<span>' + p.ml + ' ml · ' + p.abv + '%</span></button>';
+  }).join('') + '<button data-act="custom-toggle">Custom<span>ml + ABV %</span></button>';
+}
+
+function renderDrinks(){
+  var ds = session.drinks.slice().sort(function(a, b){ return a.t - b.t; });
+  var total = 0; ds.forEach(function(d){ total += grams(d); });
+  $('#drinksTitle').textContent = ds.length ? 'This session · ' + ds.length + ' drink' + (ds.length > 1 ? 's' : '') + ' · ' + total.toFixed(1) + ' g alcohol' : 'This session';
+  if (!ds.length){ $('#drinks').innerHTML = '<li class="muted small" style="padding:6px 0">No drinks yet. Tap a preset above.</li>'; return; }
+  var ref = ds[0].t;
+  $('#drinks').innerHTML = ds.map(function(d){
+    var row = '<li><button class="drink-btn" data-act="edit" data-id="' + d.id + '"><span><b>' + hmRel(d.t, ref) + '</b>' + esc(d.name) +
+      ' <span class="muted small">' + d.ml + ' ml · ' + d.abv + '%</span></span><span class="muted small">' + grams(d).toFixed(1) + ' g ›</span></button>';
+    if (editingId === d.id){
+      row += '<div class="editor"><div class="row">' +
+        '<div><label for="eT">Time</label><input id="eT" type="time" value="' + hm(d.t) + '"></div>' +
+        '<div><label for="eMl">ml</label><input id="eMl" type="number" inputmode="decimal" value="' + d.ml + '"></div>' +
+        '<div><label for="eAbv">ABV %</label><input id="eAbv" type="number" inputmode="decimal" step="0.1" value="' + d.abv + '"></div></div>' +
+        '<div class="actions"><button class="primary" data-act="edit-save" data-id="' + d.id + '">Save</button>' +
+        '<button class="danger" data-act="edit-del" data-id="' + d.id + '">Delete</button>' +
+        '<button data-act="edit-cancel">Cancel</button></div></div>';
+    }
+    return row + '</li>';
+  }).join('');
+}
+
+function renderHistory(){
+  var h = loadHistory().slice().reverse();
+  if (!h.length){ $('#historyList').innerHTML = '<p class="muted small" style="margin:0">No sessions yet.</p>'; return; }
+  $('#historyList').innerHTML = h.map(function(s){
+    var t0 = s.drinks[0].t, cur = s.id === session.id;
+    return '<div class="hist"><div class="body"><b>' + dateLabel(t0) + '</b>' + (cur ? ' <span class="muted small">(current)</span>' : '') +
+      ' <span class="badge ' + (s.cleared ? 'ok' : 'bad') + '">' + (s.cleared ? 'cleared' : 'not cleared') + '</span><br>' +
+      s.drinks.length + ' drink' + (s.drinks.length > 1 ? 's' : '') + ' · ' + s.totalG.toFixed(1) + ' g · peak ' + s.peakPct.toFixed(3) + '% at ' + hm(s.peakT) +
+      '<br><span class="muted">zero ' + (s.zeroT ? hmRel(s.zeroT, t0) : '—') + ' · OK after ' + (s.okT ? hmRel(s.okT, t0) : '—') + ' · dose ' + hm(s.doseT) + '</span></div>' +
+      (cur ? '' : '<button class="danger" data-act="hist-del" data-id="' + esc(s.id) + '" aria-label="Delete session">✕</button>') + '</div>';
+  }).join('');
+}
+
+function fillProfileForm(){
+  var f = $('#profileForm');
+  Array.prototype.forEach.call(f.sex, function(r){ r.checked = r.value === profile.sex; });
+  f.age.value = profile.age == null ? '' : profile.age;
+  f.weight.value = profile.weight == null ? '' : profile.weight;
+  f.height.value = profile.height == null ? '' : profile.height;
+  f.bf.value = profile.bf == null ? '' : profile.bf;
+  f.beta.value = (num(profile.beta) || 0.10).toFixed(2);
+  f.buffer.value = profile.buffer == null ? 60 : profile.buffer;
+  f.doseTime.value = profile.doseTime || '21:30';
+  validateProfile();
+}
+function validateProfile(){
+  function chk(id, v, lo, hi, required){
+    var msg = '';
+    if (v == null){ if (required) msg = 'Required'; }
+    else if (v < lo || v > hi) msg = 'Expected ' + lo + '–' + hi;
+    $(id).textContent = msg;
+  }
+  chk('#eAge', num(profile.age), 15, 100, true);
+  chk('#eWeight', num(profile.weight), 30, 250, true);
+  chk('#eHeight', num(profile.height), 120, 230, true);
+  chk('#eBf', num(profile.bf), 3, 60, false);
+  var tb = bodyWater(profile);
+  $('#tbwOut').innerHTML = tb ? 'Total body water: <b>' + tb.L.toFixed(1) + ' L</b><br><span class="small">Method: ' + tb.method +
+    (num(profile.bf) != null ? '' : '') + '</span>' : 'Total body water: — (needs weight plus body-fat % or height)';
+}
+function readProfileForm(){
+  var f = $('#profileForm'), sex = 'M';
+  Array.prototype.forEach.call(f.sex, function(r){ if (r.checked) sex = r.value; });
+  var buffer = num(f.buffer.value);
+  return {
+    sex: sex, age: num(f.age.value), weight: num(f.weight.value), height: num(f.height.value),
+    bf: f.bf.value.trim() === '' ? null : num(f.bf.value),
+    beta: num(f.beta.value) || 0.10, buffer: buffer == null ? 60 : Math.max(0, buffer),
+    doseTime: f.doseTime.value || '21:30'
+  };
+}
+
+function renderAll(){ renderMain(); renderDrinks(); if (currentTab === 'history') renderHistory(); }
+
+function showTab(tab){
+  currentTab = tab;
+  ['now', 'history', 'profile'].forEach(function(t){
+    $('#tab-' + t).hidden = t !== tab;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'), function(b){ b.setAttribute('aria-selected', b.dataset.tab === tab ? 'true' : 'false'); });
+  if (tab === 'history') renderHistory();
+  if (tab === 'profile') fillProfileForm();
+  if (tab === 'now') renderAll();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- toast ---------- */
+var toastTimer = null;
+function toast(msg, undo){
+  var t = $('#toast');
+  t.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button data-act="undo">Undo</button>' : '');
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.hidden = true; }, 5000);
+}
+
+/* ---------- actions ---------- */
+function addDrink(p){
+  var tv = $('#newTime').value, now = Date.now();
+  var t = tv ? timeToTs(tv, now) : now;
+  var note = '';
+  if (session.drinks.length){
+    var lastT = Math.max.apply(null, session.drinks.map(function(d){ return d.t; }));
+    if (t - lastT > 12 * HOUR){ syncHistory(); var fed = false; session = newSession(); session.fed = fed; note = ' (new session started)'; }
+  }
+  var d = { id: uid(), t: t, name: p.name, ml: p.ml, abv: p.abv };
+  session.drinks.push(d);
+  lastAddedId = d.id;
+  $('#newTime').value = '';
+  saveSession();
+  renderAll();
+  $('#fed').checked = session.fed;
+  toast('Added ' + p.name + ' at ' + hm(t) + note, true);
+}
+
+function buildWeekText(){
+  var h = loadHistory(), today = dayStart(Date.now());
+  var start = new Date(today); start.setDate(start.getDate() - 6);
+  var lines = [], days = 0, drinkDays = 0, clearDays = 0, totalG = 0;
+  lines.push('Alcohol & nightly dose log: ' + dateLabel(start.getTime()) + ' to ' + dateLabel(today));
+  lines.push('Estimated BAC (±30%, not a breathalyser). Profile: ' + profile.sex + ', ' + profile.age + ' y, ' + profile.weight + ' kg, ' +
+    (profile.height || '?') + ' cm' + (num(profile.bf) != null ? ', body fat ' + profile.bf + '%' : '') +
+    '; β ' + (num(profile.beta) || 0.1).toFixed(2) + ' g/L/h; buffer ' + profile.buffer + ' min; planned dose ' + profile.doseTime + '.');
+  lines.push('');
+  for (var i = 0; i < 7; i++){
+    var d = new Date(start); d.setDate(d.getDate() + i);
+    var key = dateKey(d.getTime()), sessions = h.filter(function(s){ return s.date === key; });
+    days++;
+    if (!sessions.length){ lines.push(dateLabel(d.getTime()) + ': no drinks logged'); continue; }
+    drinkDays++;
+    var dayClear = true;
+    sessions.forEach(function(s){
+      var t0 = s.drinks[0].t;
+      totalG += s.totalG;
+      if (!s.cleared) dayClear = false;
+      var list = s.drinks.map(function(x){ return x.name.toLowerCase() + ' ' + x.ml + 'ml ' + x.abv + '% ' + hm(x.t); }).join(', ');
+      lines.push(dateLabel(t0) + ': ' + s.drinks.length + ' drink' + (s.drinks.length > 1 ? 's' : '') + ', ' + s.totalG.toFixed(1) + ' g alcohol' +
+        (s.fed ? ' (with food)' : '') + ' [' + list + ']');
+      lines.push('    peak ' + s.peakPct.toFixed(3) + '% at ' + hm(s.peakT) + '; zero ' + (s.zeroT ? hmRel(s.zeroT, t0) : '?') +
+        '; OK after ' + (s.okT ? hmRel(s.okT, t0) : '?') + '; planned dose ' + hm(s.doseT) + '; cleared by dose time: ' + (s.cleared ? 'YES' : 'NO'));
+    });
+    if (dayClear) clearDays++;
+  }
+  lines.push('');
+  lines.push('Summary: alcohol on ' + drinkDays + '/' + days + ' days, ' + totalG.toFixed(0) + ' g in total; cleared by planned dose time on ' +
+    clearDays + '/' + drinkDays + ' drinking days.');
+  return lines.join('\n');
+}
+function copyText(text){
+  function fallback(){
+    var ta = $('#copyText'); ta.focus(); ta.select();
+    try { return document.execCommand('copy'); } catch(e){ return false; }
+  }
+  $('#copyText').value = text;
+  $('#copyOut').hidden = false;
+  var done = function(ok){ $('#copyMsg').textContent = ok ? 'Copied to clipboard.' : 'Could not copy automatically: select the text below and copy it.'; toast(ok ? 'Copied last 7 days' : 'Copy failed: select text manually'); };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(fallback()); });
+  } else done(fallback());
+}
+
+document.addEventListener('click', function(e){
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var act = b.dataset.act, id = b.dataset.id, d;
+  switch (act){
+    case 'tab': showTab(b.dataset.tab); break;
+    case 'time-now': $('#newTime').value = ''; toast('Next drink will use the current time'); break;
+    case 'preset': addDrink(PRESETS.filter(function(p){ return p.key === b.dataset.key; })[0]); break;
+    case 'custom-toggle': $('#customForm').hidden = !$('#customForm').hidden; if (!$('#customForm').hidden) $('#cMl').focus(); break;
+    case 'custom-add': {
+      var ml = num($('#cMl').value), abv = num($('#cAbv').value);
+      if (!(ml > 0) || !(abv > 0 && abv <= 100)){ toast('Enter ml and ABV %'); return; }
+      addDrink({ name: 'Custom', ml: ml, abv: abv });
+      $('#cMl').value = ''; $('#cAbv').value = ''; $('#customForm').hidden = true;
+      break;
+    }
+    case 'edit': editingId = editingId === id ? null : id; renderDrinks(); break;
+    case 'edit-cancel': editingId = null; renderDrinks(); break;
+    case 'edit-save': {
+      d = session.drinks.filter(function(x){ return x.id === id; })[0]; if (!d) return;
+      var tv = $('#eT').value, ml2 = num($('#eMl').value), abv2 = num($('#eAbv').value);
+      if (!tv || !(ml2 > 0) || !(abv2 > 0 && abv2 <= 100)){ toast('Check time, ml and ABV'); return; }
+      d.t = timeToTs(tv); d.ml = ml2; d.abv = abv2;
+      editingId = null; saveSession(); renderAll(); toast('Drink updated');
+      break;
+    }
+    case 'edit-del':
+      session.drinks = session.drinks.filter(function(x){ return x.id !== id; });
+      editingId = null; saveSession(); renderAll(); toast('Drink deleted');
+      break;
+    case 'undo':
+      if (lastAddedId){
+        session.drinks = session.drinks.filter(function(x){ return x.id !== lastAddedId; });
+        lastAddedId = null; saveSession(); renderAll();
+      }
+      $('#toast').hidden = true;
+      break;
+    case 'new-session':
+      if (!confirm('Start a new session? Current drinks are kept in History.')) return;
+      syncHistory(); session = newSession(); editingId = null; saveSession();
+      $('#fed').checked = false; renderAll(); toast('New session started');
+      break;
+    case 'copy7': copyText(buildWeekText()); break;
+    case 'hist-del':
+      if (!confirm('Delete this session from history?')) return;
+      store.set(K.history, loadHistory().filter(function(x){ return x.id !== id; }));
+      renderHistory();
+      break;
+    case 'selftest': {
+      var res = window.bacSelfTest();
+      $('#selftestOut').textContent = res.text;
+      break;
+    }
+  }
+});
+
+$('#fed').addEventListener('change', function(){ session.fed = this.checked; saveSession(); renderMain(); });
+$('#profileForm').addEventListener('input', onProfileChange);
+$('#profileForm').addEventListener('change', onProfileChange);
+function onProfileChange(){ profile = readProfileForm(); saveProfile(); validateProfile(); }
+
+/* ---------- acceptance self-test ---------- */
+window.bacSelfTest = function(){
+  var p = { sex:'M', age:31, weight:83.85, height:180, bf:18.1, beta:0.10, buffer:60, doseTime:'21:30' };
+  var day = new Date(2026, 0, 15);
+  function at(h, m, dd){ return new Date(day.getFullYear(), day.getMonth(), day.getDate() + (dd || 0), h, m).getTime(); }
+  var wine = PRESETS[0];
+  var drinks = [{ t: at(17, 0), ml: wine.ml, abv: wine.abv }, { t: at(18, 30), ml: wine.ml, abv: wine.abv }];
+  var tb = bodyWater(p).L, g = grams(drinks[0]);
+  var sim = simulate(drinks, { tbw: tb, beta: 0.10, fed: false, until: 0 });
+  var okT = sim.zeroT + p.buffer * MIN;
+  var peakPct = sim.peak / 10;
+  var ceiling = 2 * g * BLOOD_WATER / tb / 10;
+  var dz = Math.round((sim.zeroT - at(22, 0)) / MIN), dok = Math.round((okT - at(23, 0)) / MIN);
+  var roll1 = timeToTs('23:00', at(0, 30, 1)), roll2 = timeToTs('22:00', at(21, 0));
+  var rows = [
+    { check: 'TBW (L)',                  got: tb.toFixed(2),            want: '≈ 50.2 ± 0.5',      pass: Math.abs(tb - 50.2) <= 0.5 },
+    { check: 'Alcohol per glass (g)',    got: g.toFixed(2),             want: '≈ 15.4 ± 0.2',      pass: Math.abs(g - 15.4) <= 0.2 },
+    { check: 'Peak BAC',                 got: peakPct.toFixed(4) + '% at ' + hm(sim.peakT), want: '0.04–0.05%', pass: peakPct >= 0.04 && peakPct <= 0.05,
+      note: 'Spec range is above what its own model allows: even both glasses absorbed instantly with no elimination gives ' + ceiling.toFixed(3) +
+            '%; 90 min apart with β 0.10 the peak is ~0.026%.' },
+    { check: 'Zero time',                got: hm(sim.zeroT) + ' (' + (dz >= 0 ? '+' : '') + dz + ' min)', want: '22:00 ± 15 min', pass: Math.abs(dz) <= 15 },
+    { check: 'OK after',                 got: hm(okT) + ' (' + (dok >= 0 ? '+' : '') + dok + ' min)',     want: '23:00 ± 15 min', pass: Math.abs(dok) <= 15 },
+    { check: 'Midnight rollover (23:00 entered at 00:30 → yesterday)', got: dateKey(roll1) + ' ' + hm(roll1), want: dateKey(at(23, 0)) + ' 23:00', pass: roll1 === at(23, 0) },
+    { check: 'Near-future time kept today (22:00 entered at 21:00)',  got: dateKey(roll2) + ' ' + hm(roll2), want: dateKey(at(22, 0)) + ' 22:00', pass: roll2 === at(22, 0) }
+  ];
+  var pass = rows.every(function(r){ return r.pass; });
+  var text = rows.map(function(r){
+    return (r.pass ? 'PASS ' : 'FAIL ') + r.check + ': ' + r.got + '  (expected ' + r.want + ')' + (r.note ? '\n     note: ' + r.note : '');
+  }).join('\n') + '\n\n' + (pass ? 'ALL PASS' : rows.filter(function(r){ return !r.pass; }).length + ' check(s) failed');
+  try { console.table(rows); console.log(text); } catch(e){}
+  return { pass: pass, rows: rows, text: text };
+};
+
+/* ---------- home-screen icon (PNG for iOS) ---------- */
+try {
+  var c = document.createElement('canvas'); c.width = c.height = 180;
+  var x = c.getContext('2d');
+  x.fillStyle = '#14532d'; x.fillRect(0, 0, 180, 180);
+  x.fillStyle = '#fff';
+  x.beginPath(); x.moveTo(56, 34); x.lineTo(124, 34); x.lineTo(116, 92); x.arc(90, 92, 26, 0, Math.PI, false); x.closePath(); x.fill();
+  x.fillRect(84, 112, 12, 28); x.fillRect(62, 138, 56, 10);
+  $('#appleIcon').href = c.toDataURL('image/png');
+} catch(e){}
+
+/* ---------- offline (only when served over http/https alongside sw.js) ---------- */
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+
+/* ---------- boot ---------- */
+renderPresets();
+$('#fed').checked = session.fed;
+store.set(K.session, session);
+syncHistory();
+renderAll();
+if (!num(profile.height) && !store.get(K.profile, null)) { /* first run: stay on Now, banner points to Profile */ }
+setInterval(function(){ if (currentTab === 'now' && !document.hidden) renderMain(); }, 30000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && currentTab === 'now') renderMain(); });
+})();
+</script>
+</body>
+</html>
